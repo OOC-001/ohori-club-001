@@ -1380,5 +1380,115 @@ function gStatus(){
   [origAsk, qa].forEach(b => { if (b) b.addEventListener("click", () => setTimeout(note, 50), true); });
 })();
 </script>
+<script>
+/* 最終パッチ（v8）：AI相談ボタンの再構成／ひとこと＋練習メニュー折りたたみ */
+(function(){
+  if (document.getElementById("aiGo8")) return;
+  const PK8 = "runlog3.aipending";
+  const OPEN8 = { chatgpt: "https://chatgpt.com/", claude: "https://claude.ai/new", gemini: "https://gemini.google.com/app", perplexity: "https://www.perplexity.ai/", copilot: "https://copilot.microsoft.com/", grok: "https://grok.com/" };
+
+  function copySync(text){
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.append(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+    return ok;
+  }
+
+  /* 古いボタンは隠し、新しいボタンを作る */
+  ["aiGo", "qAi", "aiAsk"].forEach(id => { const e = document.getElementById(id); if (e) { e.style.display = "none"; e.tabIndex = -1; } });
+
+  const go = document.createElement("button");
+  go.type = "button"; go.id = "aiGo8"; go.className = "gbig"; go.textContent = "AIコーチに、コメントと練習メニューを相談する";
+  go.dataset.tabs = "record"; go.style.cssText = "order:4;margin:16px 0"; go.hidden = true;
+  $("#form").after(go);
+
+  const quick = document.querySelector(".quick");
+  const qa = document.createElement("button"); qa.type = "button"; qa.id = "qAi8"; qa.textContent = "AIに練習を相談";
+  if (quick) quick.append(qa);
+
+  const ask = document.createElement("button"); ask.type = "button"; ask.id = "aiAsk8"; ask.className = "go"; ask.textContent = "AIに相談";
+  const now = $("#aiNow"); if (now) now.after(ask);
+
+  function refresh8(){ let on = false; try { on = localStorage.getItem(PK8) === "1"; } catch (e) {} go.hidden = !on; }
+
+  function consult(){
+    if (!race) { setTab("practice"); toast("先に、ターゲットレースを登録してください。"); return; }
+    if (daysUntil(race.date) < 0) { setTab("practice"); toast("レースの開催日が過ぎています。新しいレースを登録してください。"); return; }
+    wantCheer = true;
+    const p = buildMenuPrompt(), ai = AIS.find(a => a[0] === profile.ai) || AIS[0];
+    let ok = copySync(p);
+    if (!ok) { try { navigator.clipboard.writeText(p); ok = true; } catch (e) {} }
+    try { localStorage.removeItem(PK8); } catch (e) {}
+    refresh8(); setTab("practice");
+    const box = $("#aiPrompt"), msg = $("#aiMsg"); box.value = p;
+    if (!ok) {
+      box.hidden = false; try { box.focus(); box.select(); } catch (e) {}
+      msg.textContent = "自動コピーできませんでした。枠の文章をコピーして、" + ai[1] + "に貼り付けてください。";
+      toast(msg.textContent); return;
+    }
+    box.hidden = true;
+    msg.textContent = "質問文をコピーしました。" + ai[1] + "の入力欄を長押し →「ペースト」→ 送信してください。回答は「AIの回答を貼る」から貼り付けます。";
+    const url = OPEN8[ai[0]] || ai[2];
+    if (url) setTimeout(() => { location.href = url; }, 400); else toast(msg.textContent);
+  }
+  go.addEventListener("click", consult); qa.addEventListener("click", consult); ask.addEventListener("click", consult);
+
+  /* 回答の貼り付け欄：普段は畳む */
+  const oldT = document.getElementById("aiToggle"); if (oldT) oldT.remove();
+  const reply = $("#aiReply"), rl = reply.closest("label"), show0 = $("#aiShow"), show = show0.cloneNode(true);
+  show0.replaceWith(show); show.hidden = true; if (rl) rl.hidden = true;
+  const tg = document.createElement("button"); tg.type = "button"; tg.className = "clr"; tg.id = "aiToggle"; tg.textContent = "AIの回答を貼る";
+  tg.addEventListener("click", () => { const open = rl.hidden; rl.hidden = !open; show.hidden = !open; tg.textContent = open ? "閉じる" : "AIの回答を貼る"; });
+  $("#aiMsg").before(tg);
+  show.addEventListener("click", () => {
+    let t = reply.value.trim();
+    if (!t || !race) { $("#aiMsg").textContent = "回答を貼り付けてから押してください。"; return; }
+    t = t.replace(/\*\*/g, "").replace(/^#{1,6}\s*/gm, "");
+    race.comment = t; race.commentAt = todayStr(); commentMsg = ""; persist(); renderRace();
+    reply.value = ""; $("#aiMsg").textContent = "回答を反映しました。";
+    rl.hidden = true; show.hidden = true; tg.textContent = "AIの回答を貼る";
+  });
+
+  /* ひとこと表示＋練習メニューの折りたたみ */
+  showComment = function(text){
+    const c = $("#comment"); c.textContent = ""; $("#gloss").hidden = true;
+    if (!text) return;
+    let t = String(text).replace(/\*\*/g, "").replace(/^#{1,6}\s*/gm, "").trim(), one = "";
+    const m = t.match(/^[\s「【]*ひとこと[：:][」】]?\s*([^\n]*)\n*/);
+    if (m) { one = m[1].trim(); t = t.slice(m[0].length).trim(); }
+    if (one) { const p = document.createElement("p"); p.className = "cheer"; p.style.margin = "0 0 12px"; p.textContent = one; c.append(p); }
+    if (!t) return;
+    const d = document.createElement("details"); d.className = "grp";
+    const sm = document.createElement("summary"); sm.textContent = "練習メニューを見る";
+    const body = document.createElement("div"); body.style.cssText = "padding:4px 0 14px;white-space:pre-wrap";
+    let last = 0, mm; const seen = new Set(); GRE.lastIndex = 0;
+    while ((mm = GRE.exec(t))) {
+      const gi = mm.slice(1).findIndex(x => x !== undefined);
+      if (seen.has(gi)) continue; seen.add(gi);
+      body.append(document.createTextNode(t.slice(last, mm.index)));
+      const b = document.createElement("button"); b.type = "button"; b.className = "term"; b.textContent = mm[0];
+      b.addEventListener("click", () => showGloss(gi)); body.append(b);
+      last = mm.index + mm[0].length;
+    }
+    body.append(document.createTextNode(t.slice(last)));
+    d.append(sm, body); c.append(d);
+  };
+
+  /* 表示の更新 */
+  $("#form").addEventListener("submit", () => setTimeout(refresh8, 0));
+  const _ai8 = addImported; addImported = function(items){ const r = _ai8(items); refresh8(); return r; };
+  const _r8 = render;
+  render = function(){
+    _r8(); refresh8();
+    const n = $("#aiNow"); if (n) n.textContent = "使うAI：" + aiName() + "（「設定」で変更できます）。「AIに相談」を押すと、質問文をコピーして" + aiName() + "を開きます。";
+  };
+  const cur = typeof navBar !== "undefined" ? navBar.querySelector('[aria-current="page"]') : null;
+  setTab(cur ? cur.dataset.k : "home"); render();
+})();
+</script>
+
 
 
