@@ -1296,4 +1296,49 @@ function gStatus(){
   open(go); open(qa);
 })();
 </script>
+<script>
+/* 修正パッチ（v5）：AI自動入力の拡張、プロフィール保存の修正 */
+(function(){
+  const PROF = "runlog3.profile";
+
+  /* 1. AIごとの質問文の渡し方 */
+  const AIQ5 = {
+    chatgpt: "https://chatgpt.com/?q=",
+    claude: "https://claude.ai/new?q=",
+    gemini: "https://gemini.google.com/app?q=",
+    perplexity: "https://www.perplexity.ai/search?q=",
+    copilot: "https://copilot.microsoft.com/?q=",
+    grok: "https://grok.com/?q="
+  };
+  const openAI = (btn) => {
+    if (!btn) return;
+    const nb = btn.cloneNode(true); btn.replaceWith(nb);
+    nb.addEventListener("click", () => {
+      if (!race) { setTab("practice"); toast("先に、ターゲットレースを登録してください。"); return; }
+      wantCheer = true;
+      const p = buildMenuPrompt(), ai = AIS.find(a => a[0] === profile.ai) || AIS[0];
+      const base = AIQ5[ai[0]];
+      const enc = base ? encodeURIComponent(p) : "";
+      const url = base && enc.length <= 6000 ? base + enc : (ai[2] || "");
+      try { navigator.clipboard.writeText(p); } catch (e) {}
+      if (url) location.href = url;
+    });
+  };
+  openAI(document.getElementById("aiGo"));
+  openAI(document.getElementById("qAi"));
+
+  /* 2. プロフィール保存：保存のたびに、同じ保存名へ書き込む */
+  const pf = $("#profileForm");
+  pf.addEventListener("submit", () => {
+    setTimeout(() => { try { localStorage.setItem(PROF, JSON.stringify(profile)); } catch (e) {} }, 0);
+  });
+
+  /* 3. 起動時：保存された内容を画面へ戻す */
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROF) || "null");
+    if (saved && typeof saved === "object") { profile = saved; fillProfile(); updateMypage(); }
+  } catch (e) {}
+})();
+</script>
+
 
