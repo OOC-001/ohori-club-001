@@ -1218,3 +1218,60 @@ function gStatus(){
   if (profile && profile.setup) fold();
 })();
 </script>
+<script>
+/* 修正パッチ（v3）：AI相談ボタン／保存場所の注意 */
+(function(){
+  /* 1. 保存場所の注意（Safariとホーム画面は、データが別） */
+  const inApp = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  const pn = document.createElement("p"); pn.className = "note"; pn.id = "storeNote";
+  pn.style.cssText = "font-weight:700;color:var(--ink);background:var(--tint);padding:10px 12px;border-radius:10px";
+  pn.textContent = inApp ? "いま、ホーム画面のアイコンから開いています。Safariで開いた場合とは、記録・合言葉・キーが別々に保存されます。どちらか一方だけを使ってください。" : "いま、Safariで開いています。ホーム画面のアイコンから開くと、記録・合言葉・キーが別々に保存されます。どちらか一方だけを使ってください。";
+  const pf = $("#profileForm"), wl = document.getElementById("welcome"); (wl || pf.querySelector("h2")).after(pn);
+
+  /* 2. AI相談ボタン */
+  AI_OPTS.push(["claude", "Claude"]);
+  if (!$("#pAI").querySelector('option[value="claude"]')) addOpt($("#pAI"), "claude", "Claude");
+  const AIQ = { chatgpt: "https://chatgpt.com/?q=", claude: "https://claude.ai/new?q=", perplexity: "https://www.perplexity.ai/search?q=", copilot: "https://copilot.microsoft.com/?q=", grok: "https://grok.com/?q=" };
+  const PK = "runlog3.aipending";
+  const form = $("#form");
+  const go = document.createElement("button");
+  go.type = "button"; go.id = "aiGo"; go.className = "gbig"; go.textContent = "AIコーチに、コメントと練習メニューを相談する";
+  go.dataset.tabs = "record"; go.style.order = "4"; go.style.margin = "16px 0"; go.hidden = true;
+  form.after(go);
+  function refreshAiBtn(){ let on = false; try { on = localStorage.getItem(PK) === "1"; } catch (e) {} go.hidden = !on; }
+  function setAiPending(v){ try { if (v) localStorage.setItem(PK, "1"); else localStorage.removeItem(PK); } catch (e) {} refreshAiBtn(); }
+  function askAI(){
+    if (!race) { setTab("practice"); toast("先に、ターゲットレースを登録してください。"); return; }
+    if (daysUntil(race.date) < 0) { setTab("practice"); toast("レースの開催日が過ぎています。新しいレースを登録してください。"); return; }
+    wantCheer = true;
+    const p = buildMenuPrompt(), ai = AIS.find(a => a[0] === profile.ai) || AIS[0];
+    const q = AIQ[ai[0]] ? AIQ[ai[0]] + encodeURIComponent(p) : "", pre = !!q && q.length <= 20000, url = pre ? q : ai[2];
+    let cp; try { cp = navigator.clipboard.writeText(p); } catch (e) { cp = Promise.reject(e); }
+    setTab("practice");
+    if (url) window.open(url, "_blank", "noopener");
+    const box = $("#aiPrompt"), msg = $("#aiMsg"); box.value = p;
+    setAiPending(false);
+    const done = ok => {
+      box.hidden = ok;
+      if (ok) msg.textContent = (pre ? ai[1] + "が、質問文入りで開きます。入力欄が空のときは、貼り付けて送信してください。" : "質問文をコピーしました。" + (ai[2] ? ai[1] + "の画面に貼り付けて送信してください。" : "")) + "返ってきた回答は、この画面の「AIの回答を貼り付け」欄に貼ってください。";
+      else { try { box.focus(); box.select(); } catch (e) {} msg.textContent = "自動コピーできませんでした。上の枠の文章をコピーして、" + ai[1] + "に貼り付けてください。"; }
+      toast(msg.textContent);
+    };
+    cp.then(() => done(true), () => done(false));
+  }
+  const old = $("#aiAsk"); if (old) { const nb = old.cloneNode(true); old.replaceWith(nb); nb.addEventListener("click", askAI); }
+  go.addEventListener("click", askAI);
+  const quick = document.querySelector(".quick");
+  if (quick) { const qa = document.createElement("button"); qa.type = "button"; qa.id = "qAi"; qa.textContent = "AIに練習を相談"; qa.addEventListener("click", askAI); quick.append(qa); }
+
+  /* 3. 新しい練習を登録したら、ボタンを表示 */
+  const known = new Set(runs.map(r => r.id));
+  function checkNew(){ const fresh = runs.some(r => !known.has(r.id)); runs.forEach(r => known.add(r.id)); if (fresh) setAiPending(true); }
+  form.addEventListener("submit", checkNew);
+  const _ai0 = addImported; addImported = function(items){ const r = _ai0(items); checkNew(); return r; };
+  const _r0 = render; render = function(){ _r0(); refreshAiBtn(); };
+  const rm = Storage.prototype.removeItem;
+  Storage.prototype.removeItem = function(k){ rm.call(this, k); if (this === localStorage && k === "runlog3.runs") rm.call(this, PK); };
+  refreshAiBtn();
+})();
+</script>
