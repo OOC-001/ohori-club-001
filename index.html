@@ -1193,3 +1193,28 @@ function gStatus(){
   const s = gStatus(); if (s) document.querySelectorAll(".gmsg").forEach(e => { e.textContent = s; });
 })();
 </script>
+<script>
+/* 修正パッチ（v2）：保存後の折りたたみ／キー更新ボタンの整理 */
+(function(){
+  ["gRenew2","qRenew"].forEach(id => { const e = document.getElementById(id); if (e) e.style.display = "none"; });
+  const gr = document.getElementById("gRenew");
+  if (gr && gr.parentElement) {
+    let armed = false, t0 = null; const orig = gr.innerHTML;
+    gr.parentElement.addEventListener("click", ev => {
+      if (!ev.target.closest || ev.target.closest("#gRenew") !== gr) return;
+      if (!armed) {
+        ev.stopPropagation(); ev.preventDefault(); armed = true;
+        gr.textContent = "もう一度押すと、保存したキーを削除します";
+        t0 = setTimeout(() => { armed = false; gr.innerHTML = orig; }, 6000);
+        return;
+      }
+      armed = false; clearTimeout(t0); gr.innerHTML = orig;
+    }, true);
+  }
+  const fold = () => { document.querySelectorAll("#profileForm details.grp").forEach(d => { d.open = false; }); };
+  $("#profileForm").addEventListener("submit", () => {
+    if ($("#pMsg").textContent === "保存しました。") { fold(); try { window.scrollTo(0, 0); } catch (e) {} }
+  });
+  if (profile && profile.setup) fold();
+})();
+</script>
