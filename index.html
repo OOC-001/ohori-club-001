@@ -1275,3 +1275,25 @@ function gStatus(){
   refreshAiBtn();
 })();
 </script>
+<script>
+/* 修正パッチ（v4）：AIを開く方法を通常のタブに変更 */
+(function(){
+  const AIQ2 = { chatgpt: "https://chatgpt.com/?q=", claude: "https://claude.ai/new?q=", perplexity: "https://www.perplexity.ai/search?q=", copilot: "https://copilot.microsoft.com/?q=", grok: "https://grok.com/?q=" };
+  const go = document.getElementById("aiGo"), qa = document.getElementById("qAi");
+  const open = (btn) => {
+    if (!btn) return;
+    const nb = btn.cloneNode(true); btn.replaceWith(nb);
+    nb.addEventListener("click", () => {
+      if (!race) { setTab("practice"); toast("先に、ターゲットレースを登録してください。"); return; }
+      wantCheer = true;
+      const p = buildMenuPrompt(), ai = AIS.find(a => a[0] === profile.ai) || AIS[0];
+      const base = AIQ2[ai[0]];
+      const url = base && (base + encodeURIComponent(p)).length <= 6000 ? base + encodeURIComponent(p) : (ai[2] || "");
+      try { navigator.clipboard.writeText(p); } catch (e) {}
+      if (url) location.href = url;
+    });
+  };
+  open(go); open(qa);
+})();
+</script>
+
