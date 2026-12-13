@@ -1340,5 +1340,45 @@ function gStatus(){
   } catch (e) {}
 })();
 </script>
+<script>
+/* 修正パッチ（v6）：AIボタンを1つに、貼り付け欄を畳む */
+(function(){
+  /* 1. 貼り付け欄を畳む */
+  const aiBox = document.getElementById("aiBox");
+  if (aiBox) {
+    const reply = document.getElementById("aiReply");
+    const replyLabel = reply && reply.closest("label");
+    const showBtn = document.getElementById("aiShow");
+    const toggle = document.createElement("button");
+    toggle.type = "button"; toggle.className = "clr"; toggle.id = "aiToggle";
+    toggle.textContent = "AIの回答を貼る";
+    if (replyLabel) replyLabel.hidden = true;
+    if (showBtn) showBtn.hidden = true;
+    toggle.addEventListener("click", () => {
+      const open = replyLabel && replyLabel.hidden;
+      if (replyLabel) replyLabel.hidden = !open;
+      if (showBtn) showBtn.hidden = !open;
+      toggle.textContent = open ? "閉じる" : "AIの回答を貼る";
+    });
+    const msg = document.getElementById("aiMsg");
+    (msg || aiBox).before(toggle);
+  }
+
+  /* 2. 練習メニューの重複ボタンを隠す（AIに相談を残す） */
+  const dup = document.getElementById("aiAsk");
+  if (dup) dup.hidden = true;
+
+  /* 3. ChatGPT・Gemini選択時の文言 */
+  const origAsk = document.getElementById("aiGo");
+  const qa = document.getElementById("qAi");
+  const note = () => {
+    const ai = AIS.find(a => a[0] === profile.ai) || AIS[0];
+    if (ai[0] !== "claude" && ai[0] !== "chatgpt" && ai[0] !== "gemini") return;
+    const msg = document.getElementById("aiMsg");
+    if (msg && ai[0] !== "claude") msg.textContent = "質問文をコピーしました。" + ai[1] + "の画面に貼り付けて送信してください。返ってきた回答は、「AIの回答を貼る」から貼り付けます。";
+  };
+  [origAsk, qa].forEach(b => { if (b) b.addEventListener("click", () => setTimeout(note, 50), true); });
+})();
+</script>
 
 
