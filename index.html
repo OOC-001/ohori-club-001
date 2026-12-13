@@ -1140,3 +1140,56 @@ render();
 </script>
 </body>
 </html>
+<script>
+/* 保存の修正パッチ（v1） */
+const GKP = "runlog3.gkeyp";
+(function(){
+  const sel = document.getElementById("gSave");
+  if (sel && !sel.querySelector('option[value="plain"]')) {
+    const o = document.createElement("option"); o.value = "plain"; o.textContent = "この端末に保存（毎回の入力が不要）";
+    sel.insertBefore(o, sel.firstChild);
+    const en = sel.querySelector('option[value="enc"]'); if (en) en.textContent = "暗号化して保存（パスフレーズが必要）";
+  }
+})();
+async function getKey(){
+  const typed = $("#gKey").value.trim();
+  if (typed) return { key: typed, fresh: true };
+  if (gKeyMem) return { key: gKeyMem, fresh: false };
+  const pk = localStorage.getItem(GKP);
+  if (pk) { gKeyMem = pk; return { key: pk, fresh: false }; }
+  const blob = localStorage.getItem(GK);
+  if (blob) { const p = $("#gPass").value || $("#gPassUse").value; if (!p) throw new Error("PASS"); try { return { key: await decKey(p, blob), fresh: false }; } catch (e) { throw new Error("BADPASS"); } }
+  throw new Error("NOKEY");
+}
+async function afterOk(k){
+  if (!k.fresh) return "";
+  gKeyMem = k.key; $("#gKey").value = ""; renderGuide();
+  try { localStorage.setItem(GM, JSON.stringify({ savedAt: Date.now(), days: Number($("#gDays").value), kind: "garmin" })); } catch (e) {}
+  const mode = $("#gSave").value;
+  try { localStorage.setItem("runlog3.gsave", mode); } catch (e) {}
+  if (mode === "enc") {
+    const p = $("#gPass").value;
+    if (!p) return "パスフレーズが空のため、キーは保存しませんでした。";
+    try { localStorage.setItem(GK, await encKey(p, k.key)); localStorage.removeItem(GKP); } catch (e) { return "キーを保存できませんでした。"; }
+  } else if (mode === "plain") {
+    try { localStorage.setItem(GKP, k.key); localStorage.removeItem(GK); } catch (e) { return "キーを保存できませんでした。"; }
+  } else { try { localStorage.removeItem(GK); localStorage.removeItem(GKP); } catch (e) {} }
+  return "";
+}
+function gReady(){ return !!(gKeyMem || localStorage.getItem(GK) || localStorage.getItem(GKP)); }
+function gStatus(){
+  const m = gmeta(); let t = "";
+  if (m && m.days > 0) { const left = Math.ceil((m.savedAt + m.days * 86400000 - Date.now()) / 86400000); t = left > 0 ? "キーの期限まで、あと" + left + "日（目安）。" + (left <= 14 ? "期限が近いため、早めに「キー更新」をしてください。" : "") : "キーの期限が過ぎています。「キー更新」で作り直してください。"; }
+  if (localStorage.getItem(GKP)) t += "キーはこの端末に保存されています。";
+  if (localStorage.getItem(GK)) t += gKeyMem ? "暗号化して保存しました。この画面を開いている間は、そのまま取り込めます。次回からは、パスフレーズを入力します。" : "暗号化したキーが保存されています。パスフレーズを入力して、取り込んでください。";
+  return t;
+}
+(function(){
+  const rm = Storage.prototype.removeItem;
+  Storage.prototype.removeItem = function(k){ rm.call(this, k); if (this === localStorage && k === "runlog3.gmeta") { rm.call(this, GKP); rm.call(this, "runlog3.gsave"); } };
+  try { const sv = localStorage.getItem("runlog3.gsave"); $("#gSave").value = localStorage.getItem(GK) ? "enc" : (sv || "plain"); } catch (e) {}
+  $("#gClub").addEventListener("input", saveRelay);
+  syncPass(); applyDevice(); renderGuide();
+  const s = gStatus(); if (s) document.querySelectorAll(".gmsg").forEach(e => { e.textContent = s; });
+})();
+</script>
