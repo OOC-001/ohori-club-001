@@ -1551,6 +1551,21 @@ function gStatus(){
   }, true);
 })();
 </script>
+<script>
+/* 修正パッチ（v10）：ページ表示の復帰時に、保存内容を読み込み直す */
+(function(){
+  function reload10(){
+    try {
+      const p = JSON.parse(localStorage.getItem("runlog3.profile") || "{}") || {};
+      profile = p; fillProfile(); updateMypage();
+      runs = lsLoad(); race = raceLoad();
+      render();
+    } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) reload10(); });
+  window.addEventListener("pageshow", e => { if (e.persisted) reload10(); });
+})();
+</script>
 
 
 
