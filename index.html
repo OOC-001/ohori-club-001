@@ -1566,6 +1566,14 @@ function gStatus(){
   window.addEventListener("pageshow", e => { if (e.persisted) reload10(); });
 })();
 </script>
+<script>
+/* 修正パッチ（v11）：AI画面から戻ったとき、確実にページを読み込み直す */
+(function(){
+  window.addEventListener("pageshow", function(e){
+    if (e.persisted) { location.reload(); }
+  });
+})();
+</script>
 
 
 
