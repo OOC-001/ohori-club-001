@@ -1489,6 +1489,68 @@ function gStatus(){
   setTab(cur ? cur.dataset.k : "home"); render();
 })();
 </script>
+<script>
+/* 修正パッチ（v9）：質問文のコピーを確実に */
+(function(){
+  if (window.__v9) return; window.__v9 = 1;
+  const PK = "runlog3.aipending";
+  const OPEN9 = { chatgpt: "https://chatgpt.com/", claude: "https://claude.ai/new", gemini: "https://gemini.google.com/app", perplexity: "https://www.perplexity.ai/", copilot: "https://copilot.microsoft.com/", grok: "https://grok.com/" };
+
+  function legacyCopy(text){
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px";
+    document.body.append(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove(); return ok;
+  }
+  function copy9(text){
+    let pr;
+    try { pr = navigator.clipboard.writeText(text).then(() => true, () => false); } catch (e) { pr = Promise.resolve(false); }
+    return pr.then(ok => ok || legacyCopy(text));
+  }
+
+  /* 手動コピー用ボタン */
+  const sp = document.createElement("button");
+  sp.type = "button"; sp.className = "clr"; sp.textContent = "質問文を表示（手動コピー用）";
+  const ask8 = document.getElementById("aiAsk8"); if (ask8) ask8.after(sp);
+  sp.addEventListener("click", () => {
+    const box = $("#aiPrompt");
+    if (!race) { toast("先に、ターゲットレースを登録してください。"); return; }
+    if (box.hidden) { wantCheer = true; box.value = buildMenuPrompt(); box.hidden = false; try { box.focus(); box.select(); } catch (e) {} $("#aiMsg").textContent = "枠の文章を長押し →「コピー」して、AIの画面に貼り付けてください。"; sp.textContent = "質問文を隠す"; }
+    else { box.hidden = true; sp.textContent = "質問文を表示（手動コピー用）"; }
+  });
+
+  function consult9(){
+    if (!race) { setTab("practice"); toast("先に、ターゲットレースを登録してください。"); return; }
+    if (daysUntil(race.date) < 0) { setTab("practice"); toast("レースの開催日が過ぎています。新しいレースを登録してください。"); return; }
+    wantCheer = true;
+    const p = buildMenuPrompt(), ai = AIS.find(a => a[0] === profile.ai) || AIS[0];
+    const box = $("#aiPrompt"), msg = $("#aiMsg"); box.value = p;
+    try { localStorage.removeItem(PK); } catch (e) {}
+    const g = document.getElementById("aiGo8"); if (g) g.hidden = true;
+    setTab("practice");
+    copy9(p).then(ok => {
+      if (!ok) {
+        box.hidden = false; try { box.focus(); box.select(); } catch (e) {}
+        msg.textContent = "自動コピーできませんでした。枠の文章を長押し →「コピー」して、" + ai[1] + "に貼り付けてください。";
+        toast(msg.textContent); return;
+      }
+      box.hidden = true;
+      msg.textContent = "質問文をコピーしました。" + ai[1] + "の入力欄をタップして長押し →「ペースト」→ 送信してください。回答は「AIの回答を貼る」から貼り付けます。";
+      toast(msg.textContent);
+      const url = OPEN9[ai[0]] || ai[2];
+      if (url) setTimeout(() => { location.href = url; }, 1200);
+    });
+  }
+
+  document.addEventListener("click", e => {
+    const t = e.target && e.target.closest ? e.target.closest("#aiGo8,#qAi8,#aiAsk8") : null;
+    if (!t) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    consult9();
+  }, true);
+})();
+</script>
 
 
 
